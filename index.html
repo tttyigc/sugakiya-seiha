@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#d71920">
+<title>スガキヤ制覇</title>
+<style>
+body{margin:0;background:#fff5f5;font-family:sans-serif;color:#333}
+header{background:#d71920;color:white;text-align:center;padding:22px;font-size:26px;font-weight:bold}
+main{max-width:600px;margin:auto;padding:16px}
+section{background:white;padding:18px;margin-bottom:15px;border-radius:14px;box-shadow:0 2px 8px #0001}
+h2{color:#d71920;font-size:20px}
+.count{font-size:36px;color:#d71920;font-weight:bold;text-align:center}
+input,textarea,select,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:8px;font-size:16px}
+input,textarea,select{border:1px solid #ccc}
+button{background:#d71920;color:white;border:0;font-weight:bold}
+small{color:#777}
+article{border-bottom:1px solid #ddd;padding:12px 0}
+a{color:#d71920}
+img{max-width:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<header>🍜 スガキヤ制覇</header>
+<main>
+<section>
+<h2>🏆 全国制覇への道</h2>
+<div class="count" id="count"></div>
+<p id="rate" style="text-align:center"></p>
+</section>
+<section>
+<h2>📍 店舗検索</h2>
+<a href="https://www.sugakico.co.jp/" target="_blank" rel="noopener">スガキヤ公式サイト</a>
+</section>
+<section>
+<h2>📝 訪問記録を追加</h2>
+<input id="shop" placeholder="店舗名">
+<input id="area" placeholder="都道府県">
+<input id="day" type="date">
+<textarea id="memo" placeholder="食べたメニュー・感想"></textarea>
+<input id="photo" type="file" accept="image/*">
+<button onclick="save()">訪問記録を保存</button>
+</section>
+<section>
+<h2>📖 訪問履歴</h2>
+<input id="search" placeholder="店舗名・都道府県で検索" oninput="render()">
+<div id="history"></div>
+</section>
+<p style="text-align:center"><small>非公式ファンアプリ・試作版 1.0</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const key="sugakiya-seiha-v1";
+let records;
+try{
+records=JSON.parse(localStorage.getItem(key));
+}catch(e){}
+if(!Array.isArray(records)){
+records=[{
+shop:"ルビットタウン中津川店",
+area:"岐阜県",
+day:"2026-12-30",
+memo:"肉入りラーメン（大盛）Aセット",
+photo:""
+}];
+}
+function persist(){
+try{
+localStorage.setItem(key,JSON.stringify(records));
+return true;
+}catch(e){
+alert("保存できませんでした。端末の空き容量などを確認してください。");
+return false;
+}
+}
+function render(){
+let unique=new Set(records.map(r=>r.area+"："+r.shop));
+$("count").textContent=unique.size+" 店舗制覇";
+$("rate").textContent="達成率：全国店舗数の確定待ち";
+$("history").replaceChildren();
+let q=$("search").value.toLowerCase();
+records.forEach((r,i)=>{
+if(!(r.shop+r.area).toLowerCase().includes(q))return;
+let a=document.createElement("article");
+let h=document.createElement("strong");
+h.textContent="✓ "+r.shop;
+a.append(h);
+let p=document.createElement("p");
+p.textContent=r.area+" ／ "+r.day;
+a.append(p);
+let m=document.createElement("p");
+m.textContent=r.memo;
+a.append(m);
+if(r.photo){
+let img=document.createElement("img");
+img.src=r.photo;
+a.append(img);
+}
+let link=document.createElement("a");
+link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent("スガキヤ "+r.shop+" "+r.area);
+link.target="_blank";
+link.rel="noopener";
+link.textContent="地図を見る";
+a.append(link);
+let b=document.createElement("button");
+b.textContent="記録を削除";
+b.onclick=()=>{
+if(confirm("この記録を削除しますか？")){
+let old=records.slice();
+records.splice(i,1);
+if(!persist())records=old;
+render();
+}
+};
+a.append(b);
+$("history").append(a);
+});
+}
+async function save(){
+let shop=$("shop").value.trim();
+let area=$("area").value.trim();
+let day=$("day").value;
+if(!shop||!area||!day){
+alert("店舗名・都道府県・訪問日を入力してください");
+return;
+}
+let photo="";
+let f=$("photo").files[0];
+if(f){
+try{
+photo=await new Promise((resolve,reject)=>{
+let reader=new FileReader();
+reader.onload=()=>{
+let img=new Image();
+img.onload=()=>{
+let c=document.createElement("canvas");
+let scale=Math.min(1,800/Math.max(img.width,img.height));
+c.width=Math.round(img.width*scale);
+c.height=Math.round(img.height*scale);
+c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+resolve(c.toDataURL("image/jpeg",0.65));
+};
+img.onerror=reject;
+img.src=reader.result;
+};
+reader.onerror=reject;
+reader.readAsDataURL(f);
+});
+}catch(e){alert("写真を読み込めませんでした");return;}
+}
+records.unshift({shop,area,day,memo:$("memo").value,photo});
+if(!persist()){records.shift();return;}
+$("shop").value="";
+$("area").value="";
+$("memo").value="";
+$("photo").value="";
+render();
+alert("訪問記録を保存しました！");
+}
+let now=new Date();
+$("day").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+persist();
+render();
+</script>
+</body>
+</html>
